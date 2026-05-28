@@ -7,7 +7,7 @@ import type { SshConnectionConfig } from "@/types/ssh";
 const ConnectionList: React.FC = () => {
   const {
     connections, activeConnectionId, loading,
-    connect, disconnect, setActiveConnection,
+    connect, disconnect, deleteConnection, setActiveConnection,
   } = useSshStore();
   const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
@@ -141,6 +141,17 @@ const ConnectionList: React.FC = () => {
                     <Power size={14} />
                   </button>
                 )}
+                <button
+                  className="btn-icon-sm danger"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (confirm(`确定删除连接 "${conn.name}" 吗？`)) {
+                      deleteConnection(conn.id);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
             </div>
           ))

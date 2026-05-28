@@ -55,8 +55,21 @@ async fn ssh_connect(state: State<'_, AppState>, config: SshConnectionConfig) ->
 
 #[tauri::command]
 async fn ssh_disconnect(state: State<'_, AppState>, connection_id: String) -> Result<(), String> {
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut manager = mgr.blocking_lock();
+        manager.disconnect(&connection_id)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
+}
+
+#[tauri::command]
+async fn delete_connection(state: State<'_, AppState>, connection_id: String) -> Result<(), String> {
     let mut manager = state.session_manager.lock().await;
-    manager.disconnect(&connection_id)
+    manager.disconnect(&connection_id).ok();
+
+    let mut app_config = state.config.lock().await;
+    app_config.connections.retain(|c| c.id != connection_id);
+    app_config.save()
 }
 
 #[tauri::command]
@@ -106,75 +119,99 @@ async fn ssh_shell_resize(state: State<'_, AppState>, channel_id: String, cols: 
 
 #[tauri::command]
 async fn sftp_list(state: State<'_, AppState>, connection_id: String, path: String) -> Result<Vec<SftpFile>, String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::list_files(&session.session, &path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::list_files(&session.session, &path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_read_file(state: State<'_, AppState>, connection_id: String, path: String) -> Result<String, String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    let contents = SftpClient::read_file(&session.session, &path)?;
-    String::from_utf8(contents).map_err(|e| format!("UTF-8编码错误: {}", e))
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        let contents = SftpClient::read_file(&session.session, &path)?;
+        String::from_utf8(contents).map_err(|e| format!("UTF-8编码错误: {}", e))
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_write_file(state: State<'_, AppState>, connection_id: String, path: String, content: String) -> Result<(), String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::write_file(&session.session, &path, content.as_bytes())
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::write_file(&session.session, &path, content.as_bytes())
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_upload(state: State<'_, AppState>, connection_id: String, local_path: String, remote_path: String) -> Result<SftpTransferProgress, String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::upload_file(&session.session, &local_path, &remote_path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::upload_file(&session.session, &local_path, &remote_path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_download(state: State<'_, AppState>, connection_id: String, remote_path: String, local_path: String) -> Result<SftpTransferProgress, String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::download_file(&session.session, &remote_path, &local_path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::download_file(&session.session, &remote_path, &local_path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_delete(state: State<'_, AppState>, connection_id: String, path: String) -> Result<(), String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::delete_file(&session.session, &path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::delete_file(&session.session, &path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_create_dir(state: State<'_, AppState>, connection_id: String, path: String) -> Result<(), String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::create_dir(&session.session, &path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::create_dir(&session.session, &path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn sftp_rename(state: State<'_, AppState>, connection_id: String, old_path: String, new_path: String) -> Result<(), String> {
-    let manager = state.session_manager.lock().await;
-    let session = manager.sessions.get(&connection_id)
-        .ok_or("会话未找到")?;
-    let session = session.blocking_lock();
-    SftpClient::rename(&session.session, &old_path, &new_path)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        let session = manager.sessions.get(&connection_id)
+            .ok_or("会话未找到")?;
+        let session = session.blocking_lock();
+        SftpClient::rename(&session.session, &old_path, &new_path)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
@@ -201,32 +238,47 @@ fn skills_list() -> Vec<SkillInfo> {
 
 #[tauri::command]
 async fn skills_run_log_analyzer(state: State<'_, AppState>, connection_id: String, log_path: String, pattern: Option<String>, tail_lines: Option<u32>) -> Result<SkillResult, String> {
-    let manager = state.session_manager.lock().await;
-    LogAnalyzer::analyze(&manager, &connection_id, &log_path, pattern.as_deref(), tail_lines)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        LogAnalyzer::analyze(&manager, &connection_id, &log_path, pattern.as_deref(), tail_lines)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn skills_run_health_check(state: State<'_, AppState>, connection_id: String, check_type: Option<String>) -> Result<SkillResult, String> {
-    let manager = state.session_manager.lock().await;
-    HealthChecker::check(&manager, &connection_id, check_type.as_deref().unwrap_or("full"))
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        HealthChecker::check(&manager, &connection_id, check_type.as_deref().unwrap_or("full"))
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn skills_run_memory_profiler(state: State<'_, AppState>, connection_id: String, pid: Option<u32>, process_name: Option<String>, duration_sec: Option<u64>, sample_interval: Option<u64>) -> Result<SkillResult, String> {
-    let manager = state.session_manager.lock().await;
-    MemoryProfiler::diagnose(&manager, &connection_id, pid, process_name.as_deref(), duration_sec, sample_interval)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        MemoryProfiler::diagnose(&manager, &connection_id, pid, process_name.as_deref(), duration_sec, sample_interval)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn skills_run_trace_analyzer(state: State<'_, AppState>, connection_id: String, service_name: String, trace_id: Option<String>) -> Result<SkillResult, String> {
-    let manager = state.session_manager.lock().await;
-    TraceAnalyzer::analyze(&manager, &connection_id, &service_name, trace_id.as_deref())
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        TraceAnalyzer::analyze(&manager, &connection_id, &service_name, trace_id.as_deref())
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
 async fn skills_run_stress_test_advisor(state: State<'_, AppState>, connection_id: String, target_url: String, scenario: Option<String>, concurrent: Option<u32>) -> Result<SkillResult, String> {
-    let manager = state.session_manager.lock().await;
-    StressTestAdvisor::advise(&manager, &connection_id, &target_url, scenario.as_deref(), concurrent)
+    let mgr = state.session_manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manager = mgr.blocking_lock();
+        StressTestAdvisor::advise(&manager, &connection_id, &target_url, scenario.as_deref(), concurrent)
+    }).await.map_err(|e| format!("后台任务错误: {}", e))?
 }
 
 #[tauri::command]
@@ -381,7 +433,7 @@ pub fn run() {
         })
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
-            ssh_connect, ssh_disconnect, ssh_exec,
+            ssh_connect, ssh_disconnect, delete_connection, ssh_exec,
             ssh_open_shell, ssh_shell_write, ssh_shell_read, ssh_shell_resize,
             sftp_list, sftp_read_file, sftp_write_file,
             sftp_upload, sftp_download, sftp_delete, sftp_create_dir, sftp_rename,

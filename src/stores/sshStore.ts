@@ -9,6 +9,8 @@ interface SshStore {
   loading: boolean;
   addConnection: (config: SshConnectionConfig) => Promise<void>;
   removeConnection: (id: string) => Promise<void>;
+  loadConnections: () => Promise<void>;
+  deleteConnection: (id: string) => Promise<void>;
   connect: (config: SshConnectionConfig) => Promise<string>;
   disconnect: (connectionId: string) => Promise<void>;
   executeCommand: (connectionId: string, command: string) => Promise<ExecResult>;
@@ -35,6 +37,27 @@ export const useSshStore = create<SshStore>((set, get) => ({
       connections: state.connections.filter((c) => c.id !== id),
       activeConnectionId: state.activeConnectionId === id ? null : state.activeConnectionId,
     }));
+  },
+
+  loadConnections: async () => {
+    try {
+      const config: { connections: SshConnectionConfig[] } = await invoke("config_get");
+      set({ connections: config.connections || [] });
+    } catch (e) {
+      console.error("加载连接配置失败:", e);
+    }
+  },
+
+  deleteConnection: async (id) => {
+    try {
+      await invoke("delete_connection", { connectionId: id });
+      set((state) => ({
+        connections: state.connections.filter((c) => c.id !== id),
+        activeConnectionId: state.activeConnectionId === id ? null : state.activeConnectionId,
+      }));
+    } catch (e: any) {
+      alert(`删除连接失败: ${e}`);
+    }
   },
 
   connect: async (config) => {

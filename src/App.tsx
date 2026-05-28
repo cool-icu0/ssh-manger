@@ -11,14 +11,17 @@ import DeployPage from "@/components/Deploy/DeployPage";
 import SettingsPage from "@/components/Layout/SettingsPage";
 import { useMcpStore } from "@/stores/mcpStore";
 import { useDeployStore } from "@/stores/deployStore";
+import { useSshStore } from "@/stores/sshStore";
 
 const App: React.FC = () => {
   const loadTools = useMcpStore((s) => s.loadTools);
   const loadRememberedPaths = useDeployStore((s) => s.loadRememberedPaths);
+  const loadConnections = useSshStore((s) => s.loadConnections);
 
   useEffect(() => {
     loadTools();
     loadRememberedPaths();
+    loadConnections();
   }, []);
 
   return (

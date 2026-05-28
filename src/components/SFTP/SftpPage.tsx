@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { FolderOpen, File, Folder, Upload, Download, Trash2, ArrowLeft, Plus } from "lucide-react";
+import { FolderOpen, File, Folder, Upload, Download, Trash2, ArrowLeft, Plus, RefreshCw, AlertTriangle } from "lucide-react";
 import { useSshStore } from "@/stores/sshStore";
 
 interface SftpFile {
@@ -18,11 +18,14 @@ const SftpPage: React.FC = () => {
   const [files, setFiles] = useState<SftpFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const loadingRef = useRef(false);
 
   const connection = connections.find((c) => c.id === activeConnectionId);
 
-  const loadFiles = async (path: string) => {
+  const loadFiles = useCallback(async (path: string) => {
     if (!activeConnectionId) return;
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -35,17 +38,21 @@ const SftpPage: React.FC = () => {
       setFiles([...dirs, ...fileItems]);
       setCurrentPath(path);
     } catch (e: any) {
-      setError(e);
+      setError(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       setLoading(false);
+      loadingRef.current = false;
     }
-  };
+  }, [activeConnectionId]);
 
   useEffect(() => {
     if (activeConnectionId) {
-      loadFiles(currentPath);
+      setCurrentPath("/");
+      setFiles([]);
+      setError("");
+      loadFiles("/");
     }
-  }, [activeConnectionId]);
+  }, [activeConnectionId, loadFiles]);
 
   const handleNavigate = (file: SftpFile) => {
     if (file.is_dir) {
@@ -88,13 +95,19 @@ const SftpPage: React.FC = () => {
           <span className="sftp-host">{connection.host}</span>
           <span className="sftp-path">{currentPath}</span>
           <button className="btn-icon" onClick={() => loadFiles(currentPath)} title="刷新">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
-            </svg>
+            <RefreshCw size={16} />
           </button>
         </div>
       </div>
-      {error && <div className="sftp-error">{error}</div>}
+      {error && (
+        <div className="sftp-error">
+          <AlertTriangle size={16} />
+          <span>{error}</span>
+          <button className="btn-text" onClick={() => loadFiles(currentPath)}>
+            重试
+          </button>
+        </div>
+      )}
       <div className="sftp-file-list">
         <div className="sftp-list-header">
           <span className="col-name">名称</span>
